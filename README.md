@@ -44,3 +44,7 @@ source .venv/bin/activate
 pip install -e . -r requirements.txt
 pytest -v
 ```
+
+## References
+
+- Arnaudon, A., Holm, D. D., & Sommer, S. (2019). *A Geometric Framework for Stochastic Shape Analysis*. *Foundations of Computational Mathematics* 19(3), 653–701.
