@@ -8,6 +8,7 @@ from scipy.optimize import minimize
 import torch
 
 from .hamiltonian import hamiltonian_energy, integrate_geodesic
+from .internship_diagnostics import diagonal_mean_energy
 from .kernels import multi_gaussian_kernel
 
 
@@ -222,14 +223,16 @@ def expected_damping_energy_curve(
     damping: float,
     noise_std: float,
 ) -> np.ndarray:
-    """Exact OU momentum covariance trace decay envelope for diagonal-damped Langevin at frozen ``q0``:
+    """Continuous-time mean kinetic energy for diagonal damping with additive noise.
 
-    ``E[H(t)] ≈ H(0) e^{-2 gamma t} + (0.5 * tr(K(q0, q0)) * d * noise_std^2 / (2 gamma)) * (1 - e^{-2 gamma t})``.
+    The Gaussian kernel has constant diagonal, so the trace in the Itô
+    correction is independent of landmark positions. Euler-Maruyama energy
+    averages approach this reference as the time step decreases.
     """
-    h0 = float(hamiltonian_energy(q0, p0, sigmas).detach().item())
-    k_mat = multi_gaussian_kernel(q0, q0, sigmas)
-    tr_k = float(torch.trace(k_mat).detach().item())
-    dim = float(q0.shape[1])
-    asymp = (0.5 * dim * tr_k * (noise_std**2)) / (2.0 * damping) if damping > 0 else h0
-    exp_factor = np.exp(-2.0 * damping * t_grid)
-    return h0 * exp_factor + asymp * (1.0 - exp_factor)
+    with torch.no_grad():
+        h0 = float(hamiltonian_energy(q0, p0, sigmas))
+        diagonal = float(multi_gaussian_kernel(q0[:1], q0[:1], sigmas)[0, 0])
+    return diagonal_mean_energy(
+        t_grid, h0, damping=damping, noise_std=noise_std,
+        n_landmarks=q0.shape[0], dimension=q0.shape[1], kernel_diagonal=diagonal,
+    )
