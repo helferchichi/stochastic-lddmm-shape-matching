@@ -6,7 +6,7 @@ Clean, CPU-portable PyTorch (`float64`) implementation of **Large Deformation Di
 
 - **Reproducing-Kernel Hamiltonian Geodesics**: Landmark states $q_t \in \mathbb{R}^{N \times d}$ and conjugate momenta $p_t \in \mathbb{R}^{N \times d}$ evolve under multi-scale Gaussian kernel $K_\Sigma(x, y) = \sum_{s \in \Sigma} \exp\!\left(-\frac{\|x-y\|^2}{2s^2}\right) I_d$:
   $$H(q, p) = \frac{1}{2} \sum_{i,j=1}^N K_\Sigma(q_i, q_j)\,\langle p_i, p_j\rangle, \qquad \dot{q} = \nabla_p H(q, p), \qquad \dot{p} = -\nabla_q H(q, p).$$
-- **Diffeomorphic Ambient Advection vs Small-Deformation Splines**: Passive transport of an ambient grid ($\dot{g} = K_\Sigma(g, q_t) p_t$) produces everywhere-positive Jacobian determinants $\det D\phi_1 > 0$, avoiding the mesh folding seen in one-step RKHS splines under large displacements.
+- **Diffeomorphic Ambient Advection vs Small-Deformation Splines**: The smooth continuous flow ($\dot{g} = K_\Sigma(g, q_t) p_t$) is orientation preserving. Finite time steps can introduce folding. The [grid deformation notebook](notebooks/01_hamiltonian_geodesic_and_grid_folding.ipynb) compares sampled finite-difference Jacobian determinants for the RKHS spline and the LDDMM map and checks their sensitivity to time-step refinement.
 - **Stochastic Langevin Hamiltonian Dynamics & Inverse Estimation**: Damped Brownian forcing on momenta
   $$\mathrm{d}p_t = \big(-\nabla_q H(q_t, p_t) - \gamma \, \Gamma(q_t, p_t)\big)\,\mathrm{d}t + \sigma_X \,\mathrm{d}W_t$$
   relaxes kinetic Hamiltonian energy along analytical Ornstein–Uhlenbeck envelopes and enables Maximum A Posteriori (MAP) Brownian trajectory estimation from noisy observed shapes.
@@ -22,7 +22,7 @@ Clean, CPU-portable PyTorch (`float64`) implementation of **Large Deformation Di
 ```text
 stochastic-lddmm-shape-matching/
 ├── notebooks/
-│   ├── 01_hamiltonian_geodesic_and_grid_folding.ipynb    # LDDMM vs small-def spline, det(J)>0, Ralston H conservation
+│   ├── 01_hamiltonian_geodesic_and_grid_folding.ipynb    # LDDMM vs spline, sampled Jacobians under time-step refinement, energy drift
 │   ├── 02_curve_matching_l2_vs_mmd.ipynb                 # Multi-scale kernel L-BFGS matching (L2 vs correspondence-free MMD)
 │   └── 03_stochastic_langevin_and_map_estimation.ipynb   # Damped Langevin energy law & MAP Brownian forcing recovery
 ├── src/lddmm_stochastic/

@@ -35,7 +35,7 @@ def test_analytic_hamiltonian_rhs_matches_autograd_and_conserves_energy() -> Non
     assert rel_drift < 1e-4
 
 
-def test_lddmm_preserves_diffeomorphism_and_matches_curves() -> None:
+def test_lddmm_grid_refinement_and_curve_matching() -> None:
     n = 36
     theta = torch.linspace(0.0, 2.0 * np.pi * (n - 1) / n, n, dtype=torch.float64)
     q0 = torch.column_stack([torch.cos(theta), torch.sin(theta)])
@@ -55,13 +55,24 @@ def test_lddmm_preserves_diffeomorphism_and_matches_curves() -> None:
     jac_spline = compute_grid_jacobian_det(g_spline.numpy(), (19, 19), step, step, indexing="ij")
     assert jac_spline.min() < 0.0
 
-    # LDDMM geodesic flow remains an everywhere orientation-preserving diffeomorphism
+    # Match curves and sample the numerical Jacobian on the fixed spatial grid.
     res_l2 = match_shapes_lbfgs(q0, target, sigmas=[0.4, 1.2], reg_weight=1e-3, n_steps=20, max_iter=50, loss_type="l2")
     assert res_l2.data_loss < 0.1
 
-    sim_grid = integrate_geodesic(q0, res_l2.p0, sigmas=[0.4, 1.2], n_steps=20, method="ralston", grid_points=grid)
-    jac_lddmm = compute_grid_jacobian_det(sim_grid.grid_final.detach().numpy(), (19, 19), step, step, indexing="ij")
-    assert jac_lddmm.min() > 0.0
+    deformed_grids = []
+    for n_steps in (20, 40, 80):
+        sim_grid = integrate_geodesic(
+            q0, res_l2.p0, sigmas=[0.4, 1.2], n_steps=n_steps, method="ralston", grid_points=grid
+        )
+        deformed = sim_grid.grid_final.detach().numpy()
+        jac_lddmm = compute_grid_jacobian_det(deformed, (19, 19), step, step, indexing="ij")
+        assert jac_lddmm.min() > 0.0
+        deformed_grids.append(deformed)
+
+    coarse, finer, finest = deformed_grids
+    coarse_change = np.linalg.norm(finer - coarse, axis=1).max()
+    fine_change = np.linalg.norm(finest - finer, axis=1).max()
+    assert fine_change < 0.5 * coarse_change
 
     # Correspondence-free RKHS MMD matching reduces residual shape discrepancy
     res_mmd = match_shapes_lbfgs(q0, target, sigmas=[0.4, 1.2], mmd_sigmas=[0.35, 1.0], reg_weight=1e-3, n_steps=20, max_iter=50, loss_type="mmd")
